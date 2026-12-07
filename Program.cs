@@ -32,9 +32,16 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<ScholarSync.Security.TwilioMessagingSender>();
 
+var databaseProvider = builder.Configuration["DatabaseProvider"] ?? "Sqlite";
+var useSqlServer = string.Equals(databaseProvider, "SqlServer", StringComparison.OrdinalIgnoreCase);
+var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<SchoolDbContext>(options =>
-    options.UseSqlite(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (useSqlServer)
+        options.UseSqlServer(defaultConnection);
+    else
+        options.UseSqlite(defaultConnection);
+});
 
 var app = builder.Build();
 
@@ -43,6 +50,35 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+    if (useSqlServer)
+    {
+        // Production databases are created from the current EF model. Keep the
+        // SQLite compatibility repairs below isolated to the local provider.
+        db.Database.EnsureCreated();
+        if (!db.SchoolSettings.Any())
+            db.SchoolSettings.Add(new SchoolSettings());
+        if (!db.SchoolSubjects.Any())
+        {
+            db.SchoolSubjects.AddRange(
+                new SchoolSubject { Name = "English Language", Level = "All levels" },
+                new SchoolSubject { Name = "Mathematics", Level = "All levels" },
+                new SchoolSubject { Name = "Science", Level = "Primary / JHS" },
+                new SchoolSubject { Name = "Social Studies", Level = "Primary / JHS" },
+                new SchoolSubject { Name = "Our World Our People (OWOP)", Level = "KG / Primary" },
+                new SchoolSubject { Name = "History", Level = "JHS" },
+                new SchoolSubject { Name = "Religious and Moral Education", Level = "All levels" },
+                new SchoolSubject { Name = "Ghanaian Language", Level = "Primary / JHS" },
+                new SchoolSubject { Name = "Computing / ICT", Level = "Primary / JHS" },
+                new SchoolSubject { Name = "Creative Arts", Level = "KG / Primary" },
+                new SchoolSubject { Name = "Physical Education", Level = "All levels" },
+                new SchoolSubject { Name = "French", Level = "Primary / JHS" },
+                new SchoolSubject { Name = "Career Technology", Level = "JHS" },
+                new SchoolSubject { Name = "Robotics", Level = "All levels" });
+        }
+        db.SaveChanges();
+    }
+    else
+    {
     db.Database.Migrate();
 
     db.Database.ExecuteSqlRaw("""
@@ -611,6 +647,7 @@ using (var scope = app.Services.CreateScope())
     }
     db.SaveChanges();
     db.Database.ExecuteSqlRaw("CREATE UNIQUE INDEX IF NOT EXISTS IX_Classes_Name_AcademicYear ON Classes (Name, AcademicYear);");
+    }
 }
 
 static bool IsSubjectLevelApplicable(string level, string className)

@@ -24,6 +24,7 @@ For a short demonstration from a local computer, a tunnel service such as Cloudf
 Do not commit passwords, SMTP credentials, database files, or publish profiles. Configure these values through the hosting provider’s environment settings:
 
 - `ConnectionStrings__DefaultConnection`
+- `DatabaseProvider` (`SqlServer` for production SQL Server; omit it or use `Sqlite` for local development)
 - `Smtp__Host`
 - `Smtp__Port`
 - `Smtp__Username`
@@ -36,6 +37,8 @@ For Gmail SMTP, use `smtp.gmail.com` on port `587` with SSL enabled. Use the Gma
 For SMS and WhatsApp, configure `Twilio__AccountSid`, `Twilio__AuthToken`, `Twilio__SmsFrom`, `Twilio__WhatsAppFrom`, and the public HTTPS `Twilio__StatusCallbackUrl` through the hosting provider. Do not commit Twilio credentials. Use international phone numbers for guardians and complete Twilio sender/WhatsApp approval before testing delivery.
 
 SQLite requires persistent storage. The database file and uploaded crest files must be stored on persistent disk. For multiple schools or higher traffic, move from SQLite to a managed database and use managed object storage for uploads.
+
+ScholarSync keeps SQLite as the local default. For Azure SQL production, set `DatabaseProvider` to `SqlServer` and set `ConnectionStrings__DefaultConnection` to the Azure SQL connection string. On first startup, the application creates the SQL Server schema from the current EF model and seeds the initial school settings and subjects. Take a database backup before the first production deployment and test the deployed application before importing live records.
 
 ## Azure App Service
 
